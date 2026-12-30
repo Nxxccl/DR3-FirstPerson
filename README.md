@@ -56,3 +56,13 @@ The Windows installer is in `build/Release`. The manual package files are in `bu
 ## License
 
 [MIT](LICENSE) © 2026 Nxxccl. See [third-party notices](THIRD-PARTY-NOTICES.txt) for MinHook, HDE and the ReShade SDK. The game and ReShade runtime are separate downloads. This project is independent of Capcom.
+
+## Star History
+
+<a href="https://www.star-history.com/?repos=Nxxccl%2FDR3-FirstPerson&amp;type=date&amp;legend=top-left">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=Nxxccl/DR3-FirstPerson&amp;type=date&amp;theme=dark&amp;legend=top-left" />
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=Nxxccl/DR3-FirstPerson&amp;type=date&amp;legend=top-left" />
+    <img alt="Star History Chart for Nxxccl/DR3-FirstPerson" src="https://api.star-history.com/chart?repos=Nxxccl/DR3-FirstPerson&amp;type=date&amp;legend=top-left" />
+  </picture>
+</a>
