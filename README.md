@@ -2,16 +2,22 @@
 
 [简体中文](README.zh-CN.md) · [Download for Windows x64](https://github.com/Nxxccl/DR3-FirstPerson/releases/latest)
 
-Press **F11** to play **Dead Rising 3: Apocalypse Edition** in first person on foot. Press it again to return to the original camera. Each launch starts in third person.
+Press **P** to play **Dead Rising 3: Apocalypse Edition** in first person on foot. Press it again to return to the original camera. Each launch starts in third person.
 
 This unofficial ReShade add-on follows the player's eye position while smoothing head movement. It keeps the game's aiming controls, adjusts the view for the Tactical Axe and Riot Shield and Baton, and gives helmets extra clearance during sprints. Vehicles, cutscenes, grabs and knockdowns use the game's camera. First person resumes when normal movement returns.
 
-## Install
+## Install or update
+
+Close the game. Download **DR3-FirstPerson-v1.1.0-Setup.exe** from [Releases](https://github.com/Nxxccl/DR3-FirstPerson/releases/latest), check the detected game folder and click **Install** or **Update / Repair**. Use **Browse…** to select `deadrising3.exe` if needed. Press **P** on foot in single player. This replaces F11.
+
+Setup uses .NET Framework 4.8 and recognizes PC build 1.0.0.6. If ReShade is missing it downloads the full add-on build of ReShade 6.8.0 from [reshade.me](https://reshade.me/), verifies SHA-256 and installs only the x64 runtime. Existing compatible installations work offline. For custom add-on paths, unknown files or conflicting graphics components, use the manual instructions below. **Uninstall** keeps ReShade, presets and other mods.
+
+## Manual ZIP installation
 
 1. Close the game. Install [ReShade with full add-on support](https://reshade.me/#download) for `deadrising3.exe`. Choose the DirectX 10/11/12 option. If the correct ReShade build is already installed, keep it. No shader packs are required.
-2. Download **DR3-FirstPerson-v1.0.0-win64.zip** from [Releases](https://github.com/Nxxccl/DR3-FirstPerson/releases/latest). GitHub's automatic source archives are for building the project.
+2. Download **DR3-FirstPerson-v1.1.0-win64.zip** from [Releases](https://github.com/Nxxccl/DR3-FirstPerson/releases/latest). GitHub's automatic source archives are for building the project.
 3. Extract **DR3View.addon64** next to `deadrising3.exe` in a standard ReShade installation. If ReShade uses a custom add-on directory, put the file there instead. Keep one copy.
-4. Start the game, load a single-player save, stand on foot and tap **F11** without any modifier keys.
+4. Start the game, load a single-player save, stand on foot and tap **P** without any modifier keys.
 
 To uninstall, close the game and remove `DR3View.addon64`. No changes to game files or saves are needed.
 
@@ -19,9 +25,9 @@ To uninstall, close the game and remove `DR3View.addon64`. No changes to game fi
 
 - Tested with the Windows x64 PC build **1.0.0.6** and ReShade **6.8.0** with full add-on support. Other builds are unverified. The add-on checks the executable name, window class and expected game code before enabling its hooks.
 - Designed for single player. Co-op is unsupported.
-- This uses the existing third-person animations. Large equipment can still obstruct the view, especially **Mecha Dragon**. Switch manually with F11 when using it. Looking down or standing close to a wall can expose clipping.
+- This uses the existing third-person animations. Large equipment can still obstruct the view, especially **Mecha Dragon**. Switch manually with P when using it. Looking down or standing close to a wall can expose clipping.
 - The original aiming logic is unchanged. At short range the crosshair and impact point may differ. Other camera mods may conflict.
-- If F11 does nothing, check the ReShade overlay's **Add-ons** tab for **DR3 First Person**. Look for `DR3 First Person 1.0.0 ready` in `ReShade.log`. An unrecognized build stays in third person. If another tool uses F11, resolve that conflict first.
+- If P does nothing, check the ReShade overlay's **Add-ons** tab for **DR3 First Person**. Look for `DR3 First Person 1.1.0 ready` in `ReShade.log`. An unrecognized build stays in third person. If another tool uses P, resolve that conflict first.
 
 ## Build from source
 
@@ -34,7 +40,7 @@ ctest --test-dir build -C Release --output-on-failure
 cmake --install build --config Release --prefix build/package
 ```
 
-The add-on and documentation are in `build/package`. CTest uses synthetic camera and inventory samples. It does not launch the game.
+The Windows installer is in `build/Release`. The manual package files are in `build/package`. CTest uses synthetic camera and inventory samples. It does not launch the game.
 
 ## License
 

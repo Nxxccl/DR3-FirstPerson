@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(DR3FirstPerson VERSION 1.0.0 LANGUAGES C CXX)
+project(DR3FirstPerson VERSION 1.1.0 LANGUAGES C CXX)
 
 if(NOT WIN32 OR NOT MSVC OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
     message(FATAL_ERROR "Use a Windows x64 MSVC toolchain.")
@@ -45,3 +45,16 @@ endif()
 
 install(TARGETS DR3View DESTINATION .)
 install(FILES README.md README.zh-CN.md LICENSE THIRD-PARTY-NOTICES.txt DESTINATION .)
+
+# Build the standalone installer with the .NET Framework compiler bundled with Windows.
+set(CSC "$ENV{WINDIR}/Microsoft.NET/Framework64/v4.0.30319/csc.exe")
+set(SETUP_EXE "DR3-FirstPerson-v1.1.0-Setup.exe")
+add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>/${SETUP_EXE}"
+    COMMAND "${CSC}" /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001
+        /reference:System.IO.Compression.dll
+        "/out:${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>/${SETUP_EXE}"
+        "/resource:$<TARGET_FILE:DR3View>,DR3View.addon64"
+        /resource:LICENSE,LICENSE /resource:THIRD-PARTY-NOTICES.txt,THIRD-PARTY-NOTICES.txt Setup.cs
+    DEPENDS DR3View Setup.cs LICENSE THIRD-PARTY-NOTICES.txt
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" VERBATIM)
+add_custom_target(Installer ALL DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>/${SETUP_EXE}")

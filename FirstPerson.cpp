@@ -14,7 +14,7 @@
 extern "C" {
 __declspec(dllexport) const char *NAME = "DR3 First Person";
 __declspec(dllexport) const char *DESCRIPTION =
-    "First-person on foot in Dead Rising 3. Press F11 to toggle. By Nxxccl.";
+    "First-person on foot in Dead Rising 3. Press P to toggle. By Nxxccl.";
 }
 namespace {
 static bool isGame() {
@@ -162,7 +162,7 @@ static void render(reshade::api::effect_runtime *rt) {
         return;
     // ReShade routes key events to the runtime's window. Read the toggle
     // and its modifiers from that same input queue.
-    if (rt->is_key_pressed(VK_F11) && !IsIconic(window) && !rt->is_key_down(VK_CONTROL) &&
+    if (rt->is_key_pressed('P') && !IsIconic(window) && !rt->is_key_down(VK_CONTROL) &&
         !rt->is_key_down(VK_SHIFT) && !rt->is_key_down(VK_MENU) && !rt->is_key_down(VK_LWIN) &&
         !rt->is_key_down(VK_RWIN))
         set(!wanted.load());
@@ -178,7 +178,7 @@ static void init(reshade::api::swapchain *s, bool) {
         }
         window = w;
         reshade::log::message(reshade::log::level::info,
-                              "DR3 First Person 1.0.0 ready. Press F11 in gameplay.");
+                              "DR3 First Person 1.1.0 ready. Press P in gameplay.");
     }
 }
 static void stop(reshade::api::swapchain *s, bool resizing) {
