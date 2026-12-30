@@ -1,0 +1,8 @@
+/build*/
+/out/
+/.vs/
+*.addon64
+*.zip
+*.user
+*.dmp
+*.log
