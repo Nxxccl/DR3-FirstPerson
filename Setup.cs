@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
-using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Net;
@@ -16,16 +15,16 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("DR3 First Person Setup")]
 [assembly: AssemblyCompany("Nxxccl")]
-[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
 
 internal static class Setup {
     internal const string Game = "deadrising3.exe", Plugin = "DR3View.addon64";
+    const string V110 = "67bfb4d055ca6a95fe20e4cfb3a5d884f699a4a0a05cb1a0ddd62ef2fc032816";
     const string Old = "ee5139f20d873e2fe81c440b80bd12bd917da8d0409669d3ba7673fa5a37ab04";
     const string SetupHash = "afe4c8f13048306307983b8b3d41d5bf00a86820440b0e57dea10950e1176445";
     const string DllHash = "0cee63f9c9f13f3ac909c5b4903f4dbb4b719a7ab3b4f13b0deaf83c814b94f7";
     const string Url = "https://reshade.me/downloads/ReShade_Setup_6.8.0_Addon.exe";
-    internal static bool Chinese = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh";
-    internal static string T(string cn, string en) { return Chinese ? cn : en; }
+    static string T(Msg key) { return I18n.T(key); }
 
     static string Hash(byte[] data) {
         using (var sha = SHA256.Create())
@@ -43,7 +42,7 @@ internal static class Setup {
                Encoding.UTF8.GetString(Resource("THIRD-PARTY-NOTICES.txt"));
     }
     internal static byte[] Extract(byte[] setup) {
-        if (Hash(setup) != SetupHash) throw new InvalidDataException(T("ReShade 下载校验失败。", "ReShade download failed verification."));
+        if (Hash(setup) != SetupHash) throw new InvalidDataException(T(Msg.Checksum));
         // Only this exact official 6.8.0 installer has this verified ZIP offset.
         using (var stream = new MemoryStream(setup, 153088, setup.Length - 153088, false))
         using (var zip = new ZipArchive(stream, ZipArchiveMode.Read))
@@ -51,7 +50,7 @@ internal static class Setup {
         using (var output = new MemoryStream()) {
             input.CopyTo(output);
             byte[] data = output.ToArray();
-            if (Hash(data) != DllHash) throw new InvalidDataException("ReShade64.dll SHA-256");
+            if (Hash(data) != DllHash) throw new InvalidDataException(T(Msg.Verify));
             return data;
         }
     }
@@ -60,7 +59,7 @@ internal static class Setup {
             ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
             var request = (HttpWebRequest)WebRequest.Create(Url);
             request.Timeout = request.ReadWriteTimeout = 30000;
-            request.UserAgent = "DR3-FirstPerson-Setup/1.1.0";
+            request.UserAgent = "DR3-FirstPerson-Setup/1.2.0";
             using (var response = request.GetResponse())
             using (var stream = response.GetResponseStream()) {
                 var buffer = new byte[4318424];
@@ -71,7 +70,7 @@ internal static class Setup {
                 return Extract(buffer);
             }
         } catch (Exception e) {
-            throw new IOException(T("无法下载或校验 ReShade。请从 reshade.me 手动安装完整插件版后重试。", "Download or verification failed. Install ReShade with full add-on support from reshade.me and retry.") + "\n" + e.Message);
+            throw new IOException(T(Msg.Download) + "\n" + e.Message);
         }
     }
 
@@ -120,7 +119,7 @@ internal static class Setup {
     }
     static void Regular(string file) {
         if (Directory.Exists(file) || (File.Exists(file) && (File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0))
-            throw new IOException(T("请检查重名目录或链接 ", "Check for a directory or link at ") + file);
+            throw new IOException(T(Msg.Link) + "\n" + file);
     }
     static bool NeedsRuntime(string dir) {
         string ini = Path.Combine(dir, "ReShade.ini");
@@ -128,9 +127,9 @@ internal static class Setup {
             foreach (string line in File.ReadLines(ini)) {
                 Match match = Regex.Match(line, @"^\s*AddonPath\s*=\s*(.*)$", RegexOptions.IgnoreCase);
                 if (match.Success && match.Groups[1].Value.Trim().TrimEnd('\\','/') != "." && match.Groups[1].Value.Trim() != "")
-                    throw new IOException(T("检测到自定义插件目录，请用 ZIP 手动安装。", "Custom add-on directory detected. Use the manual ZIP."));
+                    throw new IOException(T(Msg.Custom));
                 if (Regex.IsMatch(line, @"^\s*DisabledAddons\s*=.*DR3( First Person|View)", RegexOptions.IgnoreCase))
-                    throw new IOException(T("请先在 ReShade 中启用 DR3 First Person。", "Enable DR3 First Person in ReShade first."));
+                    throw new IOException(T(Msg.Disabled));
             }
         }
         int found = 0;
@@ -139,7 +138,7 @@ internal static class Setup {
             Regular(file);
             if (!File.Exists(file)) continue;
             if (++found > 1 || new FileInfo(file).Length > 32*1024*1024 || !FullRuntime(file))
-                throw new IOException(T("无法确认已有图形组件，已保留原文件。请检查完整插件版 ReShade 或使用 ZIP。", "Existing graphics files preserved. Check ReShade full add-on support or use the ZIP.") + "\n" + file);
+                throw new IOException(T(Msg.Conflict) + "\n" + file);
         }
         return found == 0;
     }
@@ -161,36 +160,36 @@ internal static class Setup {
             catch { fs.Close(); File.Delete(temp); throw; }
         }
         try {
-            if (Hash(File.ReadAllBytes(temp)) != Hash(data)) throw new IOException("Write verification failed.");
+            if (Hash(File.ReadAllBytes(temp)) != Hash(data)) throw new IOException(T(Msg.Verify));
             if (expected == null) File.Move(temp, file);
             else {
                 Regular(file);
-                if (Hash(File.ReadAllBytes(file)) != expected) throw new IOException("File changed. Retry.");
+                if (Hash(File.ReadAllBytes(file)) != expected) throw new IOException(T(Msg.Verify));
                 File.Replace(temp, file, null);
             }
         } finally { if (File.Exists(temp)) File.Delete(temp); }
     }
-    internal static string Apply(string dir, bool uninstall) {
-        if (!Valid(dir)) throw new IOException(T("请选择 1.0.0.6 版 deadrising3.exe。", "Select deadrising3.exe version 1.0.0.6."));
+    internal static Msg Apply(string dir, bool uninstall) {
+        if (!Valid(dir)) throw new IOException(T(Msg.Version));
         if (Process.GetProcessesByName("deadrising3").Length != 0)
-            throw new IOException(T("请先退出游戏。", "Close Dead Rising 3 first."));
+            throw new IOException(T(Msg.Close));
         string file = Path.Combine(dir, Plugin);
         Regular(file);
         byte[] plugin = Resource(Plugin);
-        if (File.Exists(file) && new FileInfo(file).Length > 1048576) throw new IOException("Unexpected file: " + file);
+        if (File.Exists(file) && new FileInfo(file).Length > 1048576) throw new IOException(T(Msg.Unknown) + "\n" + file);
         string prior = File.Exists(file) ? Hash(File.ReadAllBytes(file)) : null;
-        if (prior != null && prior != Hash(plugin) && prior != Old)
-            throw new IOException(T("已有其他版本的插件，为避免覆盖已停止。", "Unknown add-on version preserved.") + "\n" + file);
+        if (prior != null && prior != Hash(plugin) && prior != Old && prior != V110)
+            throw new IOException(T(Msg.Unknown) + "\n" + file);
         if (uninstall) {
             if (prior != null) File.Delete(file);
-            return T("插件已移除。已保留 ReShade 和其他模组。", "Add-on removed. ReShade and other mods were kept.");
+            return Msg.Removed;
         }
         bool add = NeedsRuntime(dir);
         string dxgi = Path.Combine(dir, "dxgi.dll");
         if (add) {
             var runtime = Download();
             if (Process.GetProcessesByName("deadrising3").Length != 0 || !NeedsRuntime(dir))
-                throw new IOException(T("游戏或目录状态有变化，请退出游戏后重试。","Close the game and retry."));
+                throw new IOException(T(Msg.Changed));
             Save(dxgi, runtime, null);
         }
         try {
@@ -199,90 +198,153 @@ internal static class Setup {
             if (add && File.Exists(dxgi) && Hash(File.ReadAllBytes(dxgi)) == DllHash) File.Delete(dxgi);
             throw;
         }
-        return T("安装完成。进入单人游戏，步行时按 P 切换视角。", "Installed. Press P on foot in single player to switch views.");
+        return Msg.Installed;
     }
 }
 
 internal sealed class SetupForm : Form {
     readonly TextBox path = new TextBox();
+    readonly ToolTip directoryHint = new ToolTip();
     readonly Button install = new Button(), remove = new Button(), browse = new Button();
-    readonly Label status = new Label();
+    readonly Label status = new Label(), heading = new Label(), folder = new Label();
+    readonly LinkLabel license = new LinkLabel();
+    readonly ComboBox languages = new ComboBox {
+        DropDownStyle = ComboBoxStyle.DropDownList, MaxDropDownItems = 10, IntegralHeight = true
+    };
+    static string T(Msg key) { return I18n.T(key); }
     bool busy;
-    static string T(string cn, string en) { return Setup.T(cn, en); }
-    void Add(Control control, string text, int x, int y, int width, int height) {
-        control.Text = text;
-        control.SetBounds(x, y, width, height);
+    bool valid, installed;
+    Msg? result;
+
+    void Add(Control control, int x, int y, int width, int height) {
+        control.SetBounds(x,y,width,height);
         Controls.Add(control);
     }
+
     internal SetupForm() {
-        Text = "DR3 First Person  1.1.0";
+        Text = "DR3 First Person · Setup 1.2.0";
         AutoScaleMode = AutoScaleMode.None;
-        Font = new Font(T("Microsoft YaHei UI", "Segoe UI"), 9.5f);
-        BackColor = Color.White;
-        ForeColor = Color.FromArgb(33, 40, 48);
-        ClientSize = new Size(542, 246);
+        Font = LocalFont(14, FontStyle.Regular);
+        ClientSize = new Size(628, 254);
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
-        var title = new Label { Font = new Font(Font.FontFamily, 15, FontStyle.Bold) };
-        Add(title, T("丧尸围城 3  ·  第一人称", "Dead Rising 3  ·  First Person"), 22, 18, 495, 36);
-        Add(new Label(), T("游戏目录", "Game folder"), 24, 66, 482, 23);
+        Add(heading, 22, 20, 397, 38);
+        languages.Items.AddRange(I18n.Names);
+        languages.SelectedIndex = I18n.Language;
+        Add(languages, 430, 23, 172, 30);
+        Add(folder, 24, 66, 562, 23);
         path.ReadOnly = true;
-        path.BackColor = Color.White;
-        Add(path, Setup.FindGame(), 26, 92, 394, 28);
-        Add(browse, T("浏览…", "Browse…"), 428, 89, 88, 30);
-        Add(status, "", 23, 133, 495, 45);
-        status.ForeColor = Color.FromArgb(62,77,89);
-        var license = new LinkLabel {LinkColor = Color.FromArgb(28,85,146)};
-        Add(license,T("开源许可", "Licenses"), 23, 197, 106, 26);
-        Add(remove, T("卸载插件", "Uninstall"), 252, 186, 112, 38);
-        Add(install, T("一键安装", "Install"), 374, 186, 142, 38);
-        install.FlatStyle = FlatStyle.Flat;
-        install.FlatAppearance.BorderSize = 0;
-        install.BackColor = Color.FromArgb(19,88,161);
-        install.ForeColor = Color.White;
-        install.Font = new Font(Font, FontStyle.Bold);
+        path.TabStop = false;
+        // Preserve the Windows path separator when switching to Japanese or Korean.
+        path.Font = LocalFont(14, FontStyle.Regular, "Segoe UI");
+        path.TextChanged += delegate {
+            path.Select(0, 0);
+            path.ScrollToCaret();
+            directoryHint.SetToolTip(path, path.Text);
+        };
+        SetDirectory(Setup.FindGame());
+        Add(path, 26, 92, 445, 28);
+        Add(browse, 480, 89, 122, 31);
+        Add(status, 23, 132, 581, 54);
+        Add(license, 23, 203, 214, 28);
+        Add(remove, 252, 193, 170, 38);
+        Add(install, 432, 193, 170, 38);
+        foreach (Button button in new[] { browse, remove, install })
+            button.UseVisualStyleBackColor = true;
+        languages.SelectedIndexChanged += delegate {
+            if (languages.SelectedIndex < 0) return;
+            I18n.Language = languages.SelectedIndex;
+            Translate();
+        };
         browse.Click += delegate {
-            using (var dialog = new OpenFileDialog { Filter="Dead Rising 3|deadrising3.exe", CheckFileExists=true }) {
+            using (var dialog = new OpenFileDialog { Filter="Dead Rising 3|deadrising3.exe",
+                    Title=T(Msg.Select), CheckFileExists=true, RestoreDirectory=true }) {
                 if (dialog.ShowDialog(this) == DialogResult.OK) {
-                    path.Text = Path.GetDirectoryName(dialog.FileName);
-                    RefreshState();
+                    if (!String.Equals(Path.GetFileName(dialog.FileName),Setup.Game,StringComparison.OrdinalIgnoreCase)) {
+                        MessageBox.Show(this,T(Msg.Version),Text,MessageBoxButtons.OK,MessageBoxIcon.Warning);
+                        return;
+                    }
+                    SetDirectory(Path.GetDirectoryName(dialog.FileName));
+                    RefreshState(null);
                 }
             }
         };
         license.LinkClicked += delegate {
-            using (var f = new Form {Text=license.Text, ClientSize=new Size(620,430), StartPosition=FormStartPosition.CenterParent}) {
-                f.Controls.Add(new TextBox {ReadOnly=true, Multiline=true, ScrollBars=ScrollBars.Vertical,
-                    Dock=DockStyle.Fill, Text=Setup.Notices().Replace("\r","").Replace("\n","\r\n")});
-                f.ShowDialog(this);
-            }
+            using (var f = LicenseForm()) f.ShowDialog(this);
         };
         install.Click += delegate { Run(false); };
         remove.Click += delegate { Run(true); };
         FormClosing += delegate(object sender, FormClosingEventArgs args) { args.Cancel = busy; };
-        RefreshState();
+        RefreshState(null);
     }
-    void RefreshState() {
-        install.Enabled = Setup.Valid(path.Text);
-        remove.Enabled = install.Enabled && File.Exists(Path.Combine(path.Text,Setup.Plugin));
-        install.Text = remove.Enabled ? T("更新 / 修复","Update / Repair") : T("一键安装","Install");
-        status.Text = !install.Enabled ? T("请选择游戏目录中的 deadrising3.exe（1.0.0.6）。","Browse to deadrising3.exe (1.0.0.6).") :
-            T("请先退出游戏。若缺少 ReShade，将从官网下载完整插件版。","Close the game. Missing ReShade will be downloaded from reshade.me with full add-on support.");
-        AcceptButton = install.Enabled ? install : browse;
+
+    void SetDirectory(string directory) {
+        path.Text = String.IsNullOrEmpty(directory) ? "" : Path.GetFullPath(directory);
+    }
+
+    Form LicenseForm() {
+        var f = new Form { Text=license.Text, ClientSize=new Size(680,430), StartPosition=FormStartPosition.CenterParent };
+        f.Controls.Add(new TextBox { ReadOnly=true, Multiline=true, ScrollBars=ScrollBars.Vertical,
+            Font=new Font("Consolas", 9.5f), Dock=DockStyle.Fill, Text=Setup.Notices().Replace("\r","").Replace("\n","\r\n") });
+        return f;
+    }
+
+    // Reuse the fonts across language changes. The language picker always uses native names.
+    readonly Dictionary<string,Font> fonts = new Dictionary<string,Font>();
+    Font LocalFont(int size, FontStyle style, string family = null) {
+        if (family == null) family = I18n.FontName();
+        string key = family + size + style;
+        if (!fonts.ContainsKey(key)) fonts[key] = new Font(family, size, style, GraphicsUnit.Pixel);
+        return fonts[key];
+    }
+    protected override void Dispose(bool disposing) {
+        base.Dispose(disposing);
+        if (disposing) {
+            directoryHint.Dispose();
+            foreach (Font f in fonts.Values) f.Dispose();
+            fonts.Clear();
+        }
+    }
+    void Translate() {
+        SuspendLayout();
+        Font = LocalFont(14, FontStyle.Regular);
+        heading.Font = LocalFont(21, FontStyle.Bold);
+        heading.Text = T(Msg.Title);
+        for (int px=20; px>=15 && TextRenderer.MeasureText(heading.Text, heading.Font).Width > heading.Width; --px)
+            heading.Font = LocalFont(px, FontStyle.Bold);
+        languages.AccessibleName = T(Msg.Language);
+        folder.Text = path.AccessibleName = T(Msg.Folder);
+        browse.Text = T(Msg.Browse);
+        license.Text = T(Msg.Licenses);
+        remove.Text = T(Msg.Uninstall);
+        install.Text = T(installed ? Msg.Update : Msg.Install);
+        status.Text = T(result ?? (valid ? Msg.Ready : String.IsNullOrEmpty(path.Text) ? Msg.Select : Msg.Version));
+        ResumeLayout();
+    }
+
+    void RefreshState(Msg? message) {
+        valid = Setup.Valid(path.Text);
+        installed = valid && File.Exists(Path.Combine(path.Text,Setup.Plugin));
+        busy = message == Msg.Removing || message == Msg.Installing;
+        languages.Enabled = browse.Enabled = !busy;
+        install.Enabled = valid && !busy;
+        remove.Enabled = installed && !busy;
+        result = message;
+        AcceptButton = valid ? install : browse;
+        Translate();
     }
     async void Run(bool uninstall) {
+        if (busy) return;
         string target = path.Text;
-        busy = true;
-        browse.Enabled = remove.Enabled = install.Enabled = false;
-        status.Text = uninstall ? T("正在卸载…", "Removing…") : T("正在检查依赖并安装插件…", "Checking dependencies and installing…");
+        RefreshState(uninstall ? Msg.Removing : Msg.Installing);
         try {
-            string result = await Task.Run(() => Setup.Apply(target,uninstall));
-            RefreshState();
-            status.Text = result;
+            var message = await Task.Run(() => Setup.Apply(target,uninstall));
+            RefreshState(message);
         } catch (Exception e) {
-            RefreshState();
+            RefreshState(null);
             MessageBox.Show(this, e.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
-        } finally { busy = false; browse.Enabled = true; }
+        }
     }
     [STAThread]
     static void Main() {
